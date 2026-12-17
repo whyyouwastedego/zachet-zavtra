@@ -12,6 +12,11 @@ CREATE TABLE Users (
 );
 GO
 
+-- Тестовая учётная запись: логин factory, пароль 1234
+INSERT INTO Users (FullName, Login, PasswordHash)
+VALUES (N'Пользователь', N'factory', N'03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4');
+GO
+
 CREATE TABLE Furniture (
     FurnitureID INT IDENTITY(1,1) PRIMARY KEY,
     FurnitureName NVARCHAR(100) NOT NULL,
