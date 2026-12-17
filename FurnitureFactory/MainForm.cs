@@ -26,6 +26,12 @@ namespace FurnitureFactory
         private ComboBox detailOrderBox, detailFurnitureBox;
         private TextBox detailQuantityBox, detailPriceBox;
 
+        private DataGridView deliveriesGrid;
+        private ComboBox deliveryOrderBox, deliveryStatusBox;
+        private TextBox deliveryAddressBox, deliveryCostBox;
+        private DateTimePicker deliveryDatePicker;
+        private CheckBox noDeliveryDateCheckBox;
+
         public MainForm()
         {
             Text = "Мебельная фабрика";
@@ -42,18 +48,21 @@ namespace FurnitureFactory
             TabPage customersTab = new TabPage("Покупатели");
             TabPage ordersTab = new TabPage("Заказы");
             TabPage orderDetailsTab = new TabPage("Состав заказов");
+            TabPage deliveriesTab = new TabPage("Доставка");
 
             BuildFurnitureTab(furnitureTab);
             BuildMaterialsTab(materialsTab);
             BuildCustomersTab(customersTab);
             BuildOrdersTab(ordersTab);
             BuildOrderDetailsTab(orderDetailsTab);
+            BuildDeliveriesTab(deliveriesTab);
 
             tabs.TabPages.Add(furnitureTab);
             tabs.TabPages.Add(materialsTab);
             tabs.TabPages.Add(customersTab);
             tabs.TabPages.Add(ordersTab);
             tabs.TabPages.Add(orderDetailsTab);
+            tabs.TabPages.Add(deliveriesTab);
             Controls.Add(tabs);
 
             LoadFurniture();
@@ -65,6 +74,8 @@ namespace FurnitureFactory
             LoadOrdersForDetails();
             LoadFurnitureForDetails();
             LoadOrderDetails();
+            LoadOrdersForDeliveries();
+            LoadDeliveries();
         }
 
         // Создаём вкладку с каталогом мебели.
@@ -606,6 +617,319 @@ namespace FurnitureFactory
             catch (Exception ex)
             {
                 MessageBox.Show("Ошибка удаления позиции: " + ex.Message);
+            }
+        }
+
+        // Создаём вкладку для управления доставками.
+        private void BuildDeliveriesTab(TabPage tab)
+        {
+            Label title = new Label
+            {
+                Text = "Доставка заказов",
+                Left = 20, Top = 15, Width = 450, Height = 35,
+                Font = new Font("Arial", 18, FontStyle.Bold)
+            };
+
+            deliveriesGrid = new DataGridView
+            {
+                Left = 20, Top = 60, Width = 880, Height = 270,
+                ReadOnly = true, AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            };
+            deliveriesGrid.SelectionChanged += DeliveriesGrid_SelectionChanged;
+
+            deliveryOrderBox = new ComboBox
+            {
+                Left = 125, Top = 345, Width = 250,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+
+            deliveryAddressBox = new TextBox { Left = 555, Top = 345, Width = 300 };
+            deliveryDatePicker = new DateTimePicker
+            {
+                Left = 125, Top = 385, Width = 250,
+                Format = DateTimePickerFormat.Short
+            };
+            noDeliveryDateCheckBox = new CheckBox
+            {
+                Text = "Дата пока неизвестна",
+                Left = 390, Top = 388, Width = 160
+            };
+            noDeliveryDateCheckBox.CheckedChanged += (sender, e) =>
+                deliveryDatePicker.Enabled = !noDeliveryDateCheckBox.Checked;
+
+            deliveryStatusBox = new ComboBox
+            {
+                Left = 555, Top = 385, Width = 250,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            deliveryStatusBox.Items.AddRange(new object[]
+            {
+                "Ожидает отправки", "В пути", "Доставлено", "Отменено"
+            });
+            deliveryStatusBox.SelectedIndex = 0;
+
+            deliveryCostBox = new TextBox { Left = 125, Top = 425, Width = 250 };
+
+            tab.Controls.AddRange(new Control[]
+            {
+                title, deliveriesGrid,
+                new Label { Text = "Номер заказа", Left = 20, Top = 348, Width = 100 },
+                deliveryOrderBox,
+                new Label { Text = "Адрес", Left = 450, Top = 348, Width = 100 },
+                deliveryAddressBox,
+                new Label { Text = "Дата доставки", Left = 20, Top = 388, Width = 100 },
+                deliveryDatePicker,
+                noDeliveryDateCheckBox,
+                new Label { Text = "Статус", Left = 450, Top = 388, Width = 100 },
+                deliveryStatusBox,
+                new Label { Text = "Стоимость", Left = 20, Top = 428, Width = 100 },
+                deliveryCostBox
+            });
+
+            Button addButton = new Button { Text = "Добавить", Left = 20, Top = 475, Width = 120 };
+            addButton.Click += AddDelivery_Click;
+            Button editButton = new Button { Text = "Изменить", Left = 150, Top = 475, Width = 120 };
+            editButton.Click += EditDelivery_Click;
+            Button deleteButton = new Button { Text = "Удалить", Left = 280, Top = 475, Width = 120 };
+            deleteButton.Click += DeleteDelivery_Click;
+            Button refreshButton = new Button { Text = "Обновить", Left = 410, Top = 475, Width = 120 };
+            refreshButton.Click += (sender, e) =>
+            {
+                LoadOrdersForDeliveries();
+                LoadDeliveries();
+            };
+
+            tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        private void LoadOrdersForDeliveries()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    string query = @"SELECT Orders.OrderID,
+                        'Заказ №' + CAST(Orders.OrderID AS NVARCHAR(10)) + ' - ' + Customers.FullName AS OrderTitle
+                        FROM Orders
+                        INNER JOIN Customers ON Orders.CustomerID = Customers.CustomerID
+                        ORDER BY Orders.OrderID DESC";
+                    SqlDataAdapter adapter = new SqlDataAdapter(query, connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+
+                    deliveryOrderBox.DataSource = table;
+                    deliveryOrderBox.DisplayMember = "OrderTitle";
+                    deliveryOrderBox.ValueMember = "OrderID";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить заказы для доставки: " + ex.Message);
+            }
+        }
+
+        private void LoadDeliveries()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    string query = @"SELECT Deliveries.DeliveryID, Deliveries.OrderID,
+                        Customers.FullName, Deliveries.DeliveryAddress, Deliveries.DeliveryDate,
+                        Deliveries.DeliveryStatus, Deliveries.DeliveryCost
+                        FROM Deliveries
+                        INNER JOIN Orders ON Deliveries.OrderID = Orders.OrderID
+                        INNER JOIN Customers ON Orders.CustomerID = Customers.CustomerID
+                        ORDER BY Deliveries.DeliveryID DESC";
+                    SqlDataAdapter adapter = new SqlDataAdapter(query, connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+                    deliveriesGrid.DataSource = table;
+
+                    deliveriesGrid.Columns["DeliveryID"].HeaderText = "Код";
+                    deliveriesGrid.Columns["OrderID"].HeaderText = "Заказ";
+                    deliveriesGrid.Columns["FullName"].HeaderText = "Покупатель";
+                    deliveriesGrid.Columns["DeliveryAddress"].HeaderText = "Адрес";
+                    deliveriesGrid.Columns["DeliveryDate"].HeaderText = "Дата доставки";
+                    deliveriesGrid.Columns["DeliveryStatus"].HeaderText = "Статус";
+                    deliveriesGrid.Columns["DeliveryCost"].HeaderText = "Стоимость";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить доставки: " + ex.Message);
+            }
+        }
+
+        private void DeliveriesGrid_SelectionChanged(object sender, EventArgs e)
+        {
+            if (deliveriesGrid.CurrentRow == null || deliveriesGrid.CurrentRow.IsNewRow) return;
+
+            deliveryOrderBox.SelectedValue = Convert.ToInt32(
+                deliveriesGrid.CurrentRow.Cells["OrderID"].Value);
+            deliveryAddressBox.Text = Convert.ToString(
+                deliveriesGrid.CurrentRow.Cells["DeliveryAddress"].Value);
+            deliveryStatusBox.SelectedItem = Convert.ToString(
+                deliveriesGrid.CurrentRow.Cells["DeliveryStatus"].Value);
+            deliveryCostBox.Text = Convert.ToString(
+                deliveriesGrid.CurrentRow.Cells["DeliveryCost"].Value);
+
+            object dateValue = deliveriesGrid.CurrentRow.Cells["DeliveryDate"].Value;
+            if (dateValue == DBNull.Value)
+            {
+                noDeliveryDateCheckBox.Checked = true;
+                deliveryDatePicker.Value = DateTime.Today;
+            }
+            else
+            {
+                noDeliveryDateCheckBox.Checked = false;
+                deliveryDatePicker.Value = Convert.ToDateTime(dateValue);
+            }
+        }
+
+        private bool CheckDeliveryFields(out decimal cost)
+        {
+            cost = 0;
+
+            if (deliveryOrderBox.SelectedValue == null)
+            {
+                MessageBox.Show("Сначала создай заказ.");
+                return false;
+            }
+
+            if (deliveryAddressBox.Text.Trim() == "")
+            {
+                MessageBox.Show("Введи адрес доставки.");
+                return false;
+            }
+
+            if (deliveryStatusBox.SelectedItem == null)
+            {
+                MessageBox.Show("Выбери статус доставки.");
+                return false;
+            }
+
+            if (!decimal.TryParse(deliveryCostBox.Text, out cost) || cost < 0)
+            {
+                MessageBox.Show("Введи правильную стоимость доставки.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private void AddDelivery_Click(object sender, EventArgs e)
+        {
+            decimal cost;
+            if (!CheckDeliveryFields(out cost)) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"INSERT INTO Deliveries
+                        (OrderID, DeliveryAddress, DeliveryDate, DeliveryStatus, DeliveryCost)
+                        VALUES (@orderId, @address, @date, @status, @cost)";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@orderId", Convert.ToInt32(deliveryOrderBox.SelectedValue));
+                        command.Parameters.AddWithValue("@address", deliveryAddressBox.Text.Trim());
+                        command.Parameters.Add("@date", SqlDbType.Date).Value =
+                            noDeliveryDateCheckBox.Checked ? (object)DBNull.Value : deliveryDatePicker.Value.Date;
+                        command.Parameters.AddWithValue("@status", deliveryStatusBox.SelectedItem.ToString());
+                        command.Parameters.AddWithValue("@cost", cost);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadDeliveries();
+                MessageBox.Show("Доставка добавлена.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка добавления доставки. Возможно, для этого заказа доставка уже создана.\\n" + ex.Message);
+            }
+        }
+
+        private void EditDelivery_Click(object sender, EventArgs e)
+        {
+            if (deliveriesGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери доставку в таблице.");
+                return;
+            }
+
+            decimal cost;
+            if (!CheckDeliveryFields(out cost)) return;
+
+            int id = Convert.ToInt32(deliveriesGrid.CurrentRow.Cells["DeliveryID"].Value);
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"UPDATE Deliveries SET OrderID=@orderId,
+                        DeliveryAddress=@address, DeliveryDate=@date,
+                        DeliveryStatus=@status, DeliveryCost=@cost
+                        WHERE DeliveryID=@id";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@orderId", Convert.ToInt32(deliveryOrderBox.SelectedValue));
+                        command.Parameters.AddWithValue("@address", deliveryAddressBox.Text.Trim());
+                        command.Parameters.Add("@date", SqlDbType.Date).Value =
+                            noDeliveryDateCheckBox.Checked ? (object)DBNull.Value : deliveryDatePicker.Value.Date;
+                        command.Parameters.AddWithValue("@status", deliveryStatusBox.SelectedItem.ToString());
+                        command.Parameters.AddWithValue("@cost", cost);
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadDeliveries();
+                MessageBox.Show("Данные доставки обновлены.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка изменения доставки: " + ex.Message);
+            }
+        }
+
+        private void DeleteDelivery_Click(object sender, EventArgs e)
+        {
+            if (deliveriesGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери доставку в таблице.");
+                return;
+            }
+
+            int id = Convert.ToInt32(deliveriesGrid.CurrentRow.Cells["DeliveryID"].Value);
+            if (MessageBox.Show("Удалить выбранную доставку?", "Подтверждение",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    using (SqlCommand command = new SqlCommand(
+                        "DELETE FROM Deliveries WHERE DeliveryID=@id", connection))
+                    {
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadDeliveries();
+                MessageBox.Show("Доставка удалена.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка удаления доставки: " + ex.Message);
             }
         }
 
