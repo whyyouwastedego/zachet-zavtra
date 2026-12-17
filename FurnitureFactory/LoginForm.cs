@@ -13,7 +13,7 @@ namespace FurnitureFactory
         public LoginForm()
         {
             Text = "Мебельная фабрика - Вход";
-            Size = new Size(380, 260);
+            Size = new Size(380, 240);
             StartPosition = FormStartPosition.CenterScreen;
 
             Label title = new Label { Text = "Мебельная фабрика", Left = 35, Top = 20, Width = 300, Height = 30, Font = new Font("Arial", 16, FontStyle.Bold) };
@@ -25,10 +25,7 @@ namespace FurnitureFactory
             Button loginButton = new Button { Text = "Войти", Left = 130, Top = 150, Width = 90 };
             loginButton.Click += LoginButton_Click;
 
-            Button registerButton = new Button { Text = "Регистрация", Left = 225, Top = 150, Width = 95 };
-            registerButton.Click += RegisterButton_Click;
-
-            Controls.AddRange(new Control[] { title, loginLabel, loginBox, passwordLabel, passwordBox, loginButton, registerButton });
+            Controls.AddRange(new Control[] { title, loginLabel, loginBox, passwordLabel, passwordBox, loginButton });
         }
 
         private void LoginButton_Click(object sender, EventArgs e)
@@ -65,14 +62,6 @@ namespace FurnitureFactory
             catch (Exception ex)
             {
                 MessageBox.Show("Не удалось подключиться к базе данных. Проверь подключение.\n" + ex.Message);
-            }
-        }
-
-        private void RegisterButton_Click(object sender, EventArgs e)
-        {
-            using (RegisterForm form = new RegisterForm())
-            {
-                form.ShowDialog();
             }
         }
     }
