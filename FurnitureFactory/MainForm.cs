@@ -77,8 +77,6 @@ namespace FurnitureFactory
             LoadOrdersForDeliveries();
             LoadDeliveries();
         }
-
-        // Создаём вкладку с каталогом мебели.
         private void BuildFurnitureTab(TabPage tab)
         {
             Label title = new Label
@@ -122,8 +120,6 @@ namespace FurnitureFactory
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
         }
-
-        // Создаём вкладку для материалов, связанных с конкретной мебелью.
         private void BuildMaterialsTab(TabPage tab)
         {
             Label title = new Label
@@ -178,8 +174,6 @@ namespace FurnitureFactory
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
         }
-
-        // Создаём вкладку для управления покупателями.
         private void BuildCustomersTab(TabPage tab)
         {
             Label title = new Label
@@ -225,8 +219,6 @@ namespace FurnitureFactory
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
         }
-
-        // Создаём вкладку для управления заказами.
         private void BuildOrdersTab(TabPage tab)
         {
             Label title = new Label
@@ -295,8 +287,6 @@ namespace FurnitureFactory
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
         }
-
-        // Создаём вкладку с товарами, которые входят в каждый заказ.
         private void BuildOrderDetailsTab(TabPage tab)
         {
             Label title = new Label
@@ -362,8 +352,6 @@ namespace FurnitureFactory
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
         }
-
-        // Загружаем список заказов в выпадающий список.
         private void LoadOrdersForDetails()
         {
             try
@@ -386,8 +374,6 @@ namespace FurnitureFactory
                 MessageBox.Show("Не удалось загрузить список заказов: " + ex.Message);
             }
         }
-
-        // Загружаем мебель для выбора в составе заказа.
         private void LoadFurnitureForDetails()
         {
             try
@@ -442,8 +428,6 @@ namespace FurnitureFactory
                 MessageBox.Show("Не удалось загрузить состав заказов: " + ex.Message);
             }
         }
-
-        // При выборе мебели автоматически подставляем её текущую цену.
         private void DetailFurnitureBox_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (detailFurnitureBox.SelectedValue == null ||
@@ -619,8 +603,6 @@ namespace FurnitureFactory
                 MessageBox.Show("Ошибка удаления позиции: " + ex.Message);
             }
         }
-
-        // Создаём вкладку для управления доставками.
         private void BuildDeliveriesTab(TabPage tab)
         {
             Label title = new Label
@@ -932,8 +914,6 @@ namespace FurnitureFactory
                 MessageBox.Show("Ошибка удаления доставки: " + ex.Message);
             }
         }
-
-        // Загружаем покупателей в список выбора для заказа.
         private void LoadCustomersForOrders()
         {
             try
