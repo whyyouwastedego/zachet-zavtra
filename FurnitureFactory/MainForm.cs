@@ -15,6 +15,9 @@ namespace FurnitureFactory
         private ComboBox furnitureBox;
         private TextBox materialNameBox, materialQuantityBox;
 
+        private DataGridView customersGrid;
+        private TextBox customerNameBox, customerPhoneBox, customerAddressBox;
+
         public MainForm()
         {
             Text = "Мебельная фабрика";
@@ -28,17 +31,21 @@ namespace FurnitureFactory
 
             TabPage furnitureTab = new TabPage("Мебель");
             TabPage materialsTab = new TabPage("Материалы");
+            TabPage customersTab = new TabPage("Покупатели");
 
             BuildFurnitureTab(furnitureTab);
             BuildMaterialsTab(materialsTab);
+            BuildCustomersTab(customersTab);
 
             tabs.TabPages.Add(furnitureTab);
             tabs.TabPages.Add(materialsTab);
+            tabs.TabPages.Add(customersTab);
             Controls.Add(tabs);
 
             LoadFurniture();
             LoadFurnitureForComboBox();
             LoadMaterials();
+            LoadCustomers();
         }
 
         // Создаём вкладку с каталогом мебели.
@@ -140,6 +147,205 @@ namespace FurnitureFactory
             };
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        // Создаём вкладку для управления покупателями.
+        private void BuildCustomersTab(TabPage tab)
+        {
+            Label title = new Label
+            {
+                Text = "Покупатели",
+                Left = 20, Top = 15, Width = 400, Height = 35,
+                Font = new Font("Arial", 18, FontStyle.Bold)
+            };
+
+            customersGrid = new DataGridView
+            {
+                Left = 20, Top = 60, Width = 880, Height = 300,
+                ReadOnly = true, AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            };
+            customersGrid.SelectionChanged += CustomersGrid_SelectionChanged;
+
+            customerNameBox = new TextBox { Left = 125, Top = 377, Width = 300 };
+            customerPhoneBox = new TextBox { Left = 555, Top = 377, Width = 250 };
+            customerAddressBox = new TextBox { Left = 125, Top = 415, Width = 680 };
+
+            tab.Controls.AddRange(new Control[]
+            {
+                title, customersGrid,
+                new Label { Text = "ФИО", Left = 20, Top = 380, Width = 100 },
+                customerNameBox,
+                new Label { Text = "Телефон", Left = 450, Top = 380, Width = 100 },
+                customerPhoneBox,
+                new Label { Text = "Адрес", Left = 20, Top = 418, Width = 100 },
+                customerAddressBox
+            });
+
+            Button addButton = new Button { Text = "Добавить", Left = 20, Top = 465, Width = 120 };
+            addButton.Click += AddCustomer_Click;
+            Button editButton = new Button { Text = "Изменить", Left = 150, Top = 465, Width = 120 };
+            editButton.Click += EditCustomer_Click;
+            Button deleteButton = new Button { Text = "Удалить", Left = 280, Top = 465, Width = 120 };
+            deleteButton.Click += DeleteCustomer_Click;
+            Button refreshButton = new Button { Text = "Обновить", Left = 410, Top = 465, Width = 120 };
+            refreshButton.Click += (sender, e) => LoadCustomers();
+
+            tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        private void LoadCustomers()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    SqlDataAdapter adapter = new SqlDataAdapter(
+                        "SELECT CustomerID, FullName, Phone, Address FROM Customers ORDER BY CustomerID", connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+                    customersGrid.DataSource = table;
+
+                    customersGrid.Columns["CustomerID"].HeaderText = "Код";
+                    customersGrid.Columns["FullName"].HeaderText = "ФИО";
+                    customersGrid.Columns["Phone"].HeaderText = "Телефон";
+                    customersGrid.Columns["Address"].HeaderText = "Адрес";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить покупателей: " + ex.Message);
+            }
+        }
+
+        private void CustomersGrid_SelectionChanged(object sender, EventArgs e)
+        {
+            if (customersGrid.CurrentRow == null || customersGrid.CurrentRow.IsNewRow) return;
+
+            customerNameBox.Text = Convert.ToString(customersGrid.CurrentRow.Cells["FullName"].Value);
+            customerPhoneBox.Text = Convert.ToString(customersGrid.CurrentRow.Cells["Phone"].Value);
+            customerAddressBox.Text = Convert.ToString(customersGrid.CurrentRow.Cells["Address"].Value);
+        }
+
+        private bool CheckCustomerFields()
+        {
+            if (customerNameBox.Text.Trim() == "")
+            {
+                MessageBox.Show("Введи ФИО покупателя.");
+                return false;
+            }
+            return true;
+        }
+
+        private void AddCustomer_Click(object sender, EventArgs e)
+        {
+            if (!CheckCustomerFields()) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"INSERT INTO Customers (FullName, Phone, Address)
+                        VALUES (@name, @phone, @address)";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@name", customerNameBox.Text.Trim());
+                        command.Parameters.AddWithValue("@phone", customerPhoneBox.Text.Trim());
+                        command.Parameters.AddWithValue("@address", customerAddressBox.Text.Trim());
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                ClearCustomerFields();
+                LoadCustomers();
+                MessageBox.Show("Покупатель добавлен.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка добавления покупателя: " + ex.Message);
+            }
+        }
+
+        private void EditCustomer_Click(object sender, EventArgs e)
+        {
+            if (customersGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери покупателя в таблице.");
+                return;
+            }
+            if (!CheckCustomerFields()) return;
+
+            int id = Convert.ToInt32(customersGrid.CurrentRow.Cells["CustomerID"].Value);
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"UPDATE Customers SET FullName=@name, Phone=@phone,
+                        Address=@address WHERE CustomerID=@id";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@name", customerNameBox.Text.Trim());
+                        command.Parameters.AddWithValue("@phone", customerPhoneBox.Text.Trim());
+                        command.Parameters.AddWithValue("@address", customerAddressBox.Text.Trim());
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadCustomers();
+                MessageBox.Show("Данные покупателя обновлены.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка изменения покупателя: " + ex.Message);
+            }
+        }
+
+        private void DeleteCustomer_Click(object sender, EventArgs e)
+        {
+            if (customersGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери покупателя в таблице.");
+                return;
+            }
+
+            int id = Convert.ToInt32(customersGrid.CurrentRow.Cells["CustomerID"].Value);
+            if (MessageBox.Show("Удалить выбранного покупателя?", "Подтверждение",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    using (SqlCommand command = new SqlCommand(
+                        "DELETE FROM Customers WHERE CustomerID=@id", connection))
+                    {
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                ClearCustomerFields();
+                LoadCustomers();
+                MessageBox.Show("Покупатель удалён.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось удалить покупателя. Возможно, у него уже есть заказы.\\n" + ex.Message);
+            }
+        }
+
+        private void ClearCustomerFields()
+        {
+            customerNameBox.Clear();
+            customerPhoneBox.Clear();
+            customerAddressBox.Clear();
         }
 
         private void LoadFurniture()
