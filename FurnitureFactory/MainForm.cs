@@ -18,6 +18,10 @@ namespace FurnitureFactory
         private DataGridView customersGrid;
         private TextBox customerNameBox, customerPhoneBox, customerAddressBox;
 
+        private DataGridView ordersGrid;
+        private ComboBox orderCustomerBox, orderStatusBox;
+        private DateTimePicker orderDatePicker;
+
         public MainForm()
         {
             Text = "Мебельная фабрика";
@@ -32,20 +36,25 @@ namespace FurnitureFactory
             TabPage furnitureTab = new TabPage("Мебель");
             TabPage materialsTab = new TabPage("Материалы");
             TabPage customersTab = new TabPage("Покупатели");
+            TabPage ordersTab = new TabPage("Заказы");
 
             BuildFurnitureTab(furnitureTab);
             BuildMaterialsTab(materialsTab);
             BuildCustomersTab(customersTab);
+            BuildOrdersTab(ordersTab);
 
             tabs.TabPages.Add(furnitureTab);
             tabs.TabPages.Add(materialsTab);
             tabs.TabPages.Add(customersTab);
+            tabs.TabPages.Add(ordersTab);
             Controls.Add(tabs);
 
             LoadFurniture();
             LoadFurnitureForComboBox();
             LoadMaterials();
             LoadCustomers();
+            LoadCustomersForOrders();
+            LoadOrders();
         }
 
         // Создаём вкладку с каталогом мебели.
@@ -194,6 +203,260 @@ namespace FurnitureFactory
             refreshButton.Click += (sender, e) => LoadCustomers();
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        // Создаём вкладку для управления заказами.
+        private void BuildOrdersTab(TabPage tab)
+        {
+            Label title = new Label
+            {
+                Text = "Заказы покупателей",
+                Left = 20, Top = 15, Width = 450, Height = 35,
+                Font = new Font("Arial", 18, FontStyle.Bold)
+            };
+
+            ordersGrid = new DataGridView
+            {
+                Left = 20, Top = 60, Width = 880, Height = 300,
+                ReadOnly = true, AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            };
+            ordersGrid.SelectionChanged += OrdersGrid_SelectionChanged;
+
+            orderCustomerBox = new ComboBox
+            {
+                Left = 125, Top = 377, Width = 300,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+
+            orderDatePicker = new DateTimePicker
+            {
+                Left = 555, Top = 377, Width = 250,
+                Format = DateTimePickerFormat.Short
+            };
+
+            orderStatusBox = new ComboBox
+            {
+                Left = 125, Top = 415, Width = 300,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            orderStatusBox.Items.AddRange(new object[]
+            {
+                "Новый", "В производстве", "Готов", "Передан в доставку", "Выполнен", "Отменён"
+            });
+            orderStatusBox.SelectedIndex = 0;
+
+            tab.Controls.AddRange(new Control[]
+            {
+                title, ordersGrid,
+                new Label { Text = "Покупатель", Left = 20, Top = 380, Width = 100 },
+                orderCustomerBox,
+                new Label { Text = "Дата заказа", Left = 450, Top = 380, Width = 100 },
+                orderDatePicker,
+                new Label { Text = "Статус", Left = 20, Top = 418, Width = 100 },
+                orderStatusBox
+            });
+
+            Button addButton = new Button { Text = "Добавить", Left = 20, Top = 465, Width = 120 };
+            addButton.Click += AddOrder_Click;
+            Button editButton = new Button { Text = "Изменить", Left = 150, Top = 465, Width = 120 };
+            editButton.Click += EditOrder_Click;
+            Button deleteButton = new Button { Text = "Удалить", Left = 280, Top = 465, Width = 120 };
+            deleteButton.Click += DeleteOrder_Click;
+            Button refreshButton = new Button { Text = "Обновить", Left = 410, Top = 465, Width = 120 };
+            refreshButton.Click += (sender, e) =>
+            {
+                LoadCustomersForOrders();
+                LoadOrders();
+            };
+
+            tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        // Загружаем покупателей в список выбора для заказа.
+        private void LoadCustomersForOrders()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    SqlDataAdapter adapter = new SqlDataAdapter(
+                        "SELECT CustomerID, FullName FROM Customers ORDER BY FullName", connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+
+                    orderCustomerBox.DataSource = table;
+                    orderCustomerBox.DisplayMember = "FullName";
+                    orderCustomerBox.ValueMember = "CustomerID";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить покупателей для заказа: " + ex.Message);
+            }
+        }
+
+        private void LoadOrders()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    string query = @"SELECT Orders.OrderID, Orders.CustomerID, Customers.FullName,
+                        Orders.OrderDate, Orders.OrderStatus
+                        FROM Orders
+                        INNER JOIN Customers ON Orders.CustomerID = Customers.CustomerID
+                        ORDER BY Orders.OrderDate DESC";
+                    SqlDataAdapter adapter = new SqlDataAdapter(query, connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+                    ordersGrid.DataSource = table;
+
+                    ordersGrid.Columns["OrderID"].HeaderText = "Номер";
+                    ordersGrid.Columns["CustomerID"].Visible = false;
+                    ordersGrid.Columns["FullName"].HeaderText = "Покупатель";
+                    ordersGrid.Columns["OrderDate"].HeaderText = "Дата";
+                    ordersGrid.Columns["OrderStatus"].HeaderText = "Статус";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить заказы: " + ex.Message);
+            }
+        }
+
+        private void OrdersGrid_SelectionChanged(object sender, EventArgs e)
+        {
+            if (ordersGrid.CurrentRow == null || ordersGrid.CurrentRow.IsNewRow) return;
+
+            orderCustomerBox.SelectedValue = Convert.ToInt32(
+                ordersGrid.CurrentRow.Cells["CustomerID"].Value);
+            orderDatePicker.Value = Convert.ToDateTime(
+                ordersGrid.CurrentRow.Cells["OrderDate"].Value);
+            orderStatusBox.SelectedItem = Convert.ToString(
+                ordersGrid.CurrentRow.Cells["OrderStatus"].Value);
+
+            if (orderStatusBox.SelectedIndex == -1)
+                orderStatusBox.SelectedIndex = 0;
+        }
+
+        private bool CheckOrderFields()
+        {
+            if (orderCustomerBox.SelectedValue == null)
+            {
+                MessageBox.Show("Сначала добавь покупателя.");
+                return false;
+            }
+
+            if (orderStatusBox.SelectedItem == null)
+            {
+                MessageBox.Show("Выбери статус заказа.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private void AddOrder_Click(object sender, EventArgs e)
+        {
+            if (!CheckOrderFields()) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"INSERT INTO Orders (CustomerID, OrderDate, OrderStatus)
+                        VALUES (@customerId, @date, @status)";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@customerId", Convert.ToInt32(orderCustomerBox.SelectedValue));
+                        command.Parameters.AddWithValue("@date", orderDatePicker.Value.Date);
+                        command.Parameters.AddWithValue("@status", orderStatusBox.SelectedItem.ToString());
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadOrders();
+                MessageBox.Show("Заказ добавлен.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка добавления заказа: " + ex.Message);
+            }
+        }
+
+        private void EditOrder_Click(object sender, EventArgs e)
+        {
+            if (ordersGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери заказ в таблице.");
+                return;
+            }
+            if (!CheckOrderFields()) return;
+
+            int id = Convert.ToInt32(ordersGrid.CurrentRow.Cells["OrderID"].Value);
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"UPDATE Orders SET CustomerID=@customerId,
+                        OrderDate=@date, OrderStatus=@status WHERE OrderID=@id";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@customerId", Convert.ToInt32(orderCustomerBox.SelectedValue));
+                        command.Parameters.AddWithValue("@date", orderDatePicker.Value.Date);
+                        command.Parameters.AddWithValue("@status", orderStatusBox.SelectedItem.ToString());
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadOrders();
+                MessageBox.Show("Заказ обновлён.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка изменения заказа: " + ex.Message);
+            }
+        }
+
+        private void DeleteOrder_Click(object sender, EventArgs e)
+        {
+            if (ordersGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери заказ в таблице.");
+                return;
+            }
+
+            int id = Convert.ToInt32(ordersGrid.CurrentRow.Cells["OrderID"].Value);
+            if (MessageBox.Show("Удалить выбранный заказ?", "Подтверждение",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    using (SqlCommand command = new SqlCommand(
+                        "DELETE FROM Orders WHERE OrderID=@id", connection))
+                    {
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadOrders();
+                MessageBox.Show("Заказ удалён.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось удалить заказ. Возможно, у него уже есть состав или доставка.\\n" + ex.Message);
+            }
         }
 
         private void LoadCustomers()
