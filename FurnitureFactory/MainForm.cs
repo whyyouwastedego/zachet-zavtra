@@ -304,6 +304,7 @@ namespace FurnitureFactory
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             };
             orderDetailsGrid.SelectionChanged += OrderDetailsGrid_SelectionChanged;
+            orderDetailsGrid.SelectionChanged += OrderDetailsGrid_SelectionChanged;
 
             detailOrderBox = new ComboBox
             {
