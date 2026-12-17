@@ -22,6 +22,10 @@ namespace FurnitureFactory
         private ComboBox orderCustomerBox, orderStatusBox;
         private DateTimePicker orderDatePicker;
 
+        private DataGridView orderDetailsGrid;
+        private ComboBox detailOrderBox, detailFurnitureBox;
+        private TextBox detailQuantityBox, detailPriceBox;
+
         public MainForm()
         {
             Text = "Мебельная фабрика";
@@ -37,16 +41,19 @@ namespace FurnitureFactory
             TabPage materialsTab = new TabPage("Материалы");
             TabPage customersTab = new TabPage("Покупатели");
             TabPage ordersTab = new TabPage("Заказы");
+            TabPage orderDetailsTab = new TabPage("Состав заказов");
 
             BuildFurnitureTab(furnitureTab);
             BuildMaterialsTab(materialsTab);
             BuildCustomersTab(customersTab);
             BuildOrdersTab(ordersTab);
+            BuildOrderDetailsTab(orderDetailsTab);
 
             tabs.TabPages.Add(furnitureTab);
             tabs.TabPages.Add(materialsTab);
             tabs.TabPages.Add(customersTab);
             tabs.TabPages.Add(ordersTab);
+            tabs.TabPages.Add(orderDetailsTab);
             Controls.Add(tabs);
 
             LoadFurniture();
@@ -55,6 +62,9 @@ namespace FurnitureFactory
             LoadCustomers();
             LoadCustomersForOrders();
             LoadOrders();
+            LoadOrdersForDetails();
+            LoadFurnitureForDetails();
+            LoadOrderDetails();
         }
 
         // Создаём вкладку с каталогом мебели.
@@ -273,6 +283,329 @@ namespace FurnitureFactory
             };
 
             tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        // Создаём вкладку с товарами, которые входят в каждый заказ.
+        private void BuildOrderDetailsTab(TabPage tab)
+        {
+            Label title = new Label
+            {
+                Text = "Состав заказов",
+                Left = 20, Top = 15, Width = 450, Height = 35,
+                Font = new Font("Arial", 18, FontStyle.Bold)
+            };
+
+            orderDetailsGrid = new DataGridView
+            {
+                Left = 20, Top = 60, Width = 880, Height = 300,
+                ReadOnly = true, AllowUserToAddRows = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            };
+            orderDetailsGrid.SelectionChanged += OrderDetailsGrid_SelectionChanged;
+
+            detailOrderBox = new ComboBox
+            {
+                Left = 125, Top = 377, Width = 300,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+
+            detailFurnitureBox = new ComboBox
+            {
+                Left = 555, Top = 377, Width = 300,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            detailFurnitureBox.SelectedIndexChanged += DetailFurnitureBox_SelectedIndexChanged;
+
+            detailQuantityBox = new TextBox { Left = 125, Top = 415, Width = 150 };
+            detailPriceBox = new TextBox { Left = 555, Top = 415, Width = 150, ReadOnly = true };
+
+            tab.Controls.AddRange(new Control[]
+            {
+                title, orderDetailsGrid,
+                new Label { Text = "Номер заказа", Left = 20, Top = 380, Width = 100 },
+                detailOrderBox,
+                new Label { Text = "Мебель", Left = 450, Top = 380, Width = 100 },
+                detailFurnitureBox,
+                new Label { Text = "Количество", Left = 20, Top = 418, Width = 100 },
+                detailQuantityBox,
+                new Label { Text = "Цена за штуку", Left = 450, Top = 418, Width = 100 },
+                detailPriceBox
+            });
+
+            Button addButton = new Button { Text = "Добавить", Left = 20, Top = 465, Width = 120 };
+            addButton.Click += AddOrderDetail_Click;
+            Button editButton = new Button { Text = "Изменить", Left = 150, Top = 465, Width = 120 };
+            editButton.Click += EditOrderDetail_Click;
+            Button deleteButton = new Button { Text = "Удалить", Left = 280, Top = 465, Width = 120 };
+            deleteButton.Click += DeleteOrderDetail_Click;
+            Button refreshButton = new Button { Text = "Обновить", Left = 410, Top = 465, Width = 120 };
+            refreshButton.Click += (sender, e) =>
+            {
+                LoadOrdersForDetails();
+                LoadFurnitureForDetails();
+                LoadOrderDetails();
+            };
+
+            tab.Controls.AddRange(new Control[] { addButton, editButton, deleteButton, refreshButton });
+        }
+
+        // Загружаем список заказов в выпадающий список.
+        private void LoadOrdersForDetails()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    SqlDataAdapter adapter = new SqlDataAdapter(
+                        "SELECT OrderID, 'Заказ №' + CAST(OrderID AS NVARCHAR(10)) AS OrderTitle FROM Orders ORDER BY OrderID DESC",
+                        connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+
+                    detailOrderBox.DataSource = table;
+                    detailOrderBox.DisplayMember = "OrderTitle";
+                    detailOrderBox.ValueMember = "OrderID";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить список заказов: " + ex.Message);
+            }
+        }
+
+        // Загружаем мебель для выбора в составе заказа.
+        private void LoadFurnitureForDetails()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    SqlDataAdapter adapter = new SqlDataAdapter(
+                        "SELECT FurnitureID, FurnitureName FROM Furniture ORDER BY FurnitureName", connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+
+                    detailFurnitureBox.DataSource = table;
+                    detailFurnitureBox.DisplayMember = "FurnitureName";
+                    detailFurnitureBox.ValueMember = "FurnitureID";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить мебель для заказа: " + ex.Message);
+            }
+        }
+
+        private void LoadOrderDetails()
+        {
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    string query = @"SELECT OrderDetails.OrderDetailID, OrderDetails.OrderID,
+                        OrderDetails.FurnitureID, Furniture.FurnitureName,
+                        OrderDetails.Quantity, OrderDetails.Price,
+                        OrderDetails.Quantity * OrderDetails.Price AS TotalPrice
+                        FROM OrderDetails
+                        INNER JOIN Furniture ON OrderDetails.FurnitureID = Furniture.FurnitureID
+                        ORDER BY OrderDetails.OrderID DESC";
+                    SqlDataAdapter adapter = new SqlDataAdapter(query, connection);
+                    DataTable table = new DataTable();
+                    adapter.Fill(table);
+                    orderDetailsGrid.DataSource = table;
+
+                    orderDetailsGrid.Columns["OrderDetailID"].HeaderText = "Код";
+                    orderDetailsGrid.Columns["OrderID"].HeaderText = "Заказ";
+                    orderDetailsGrid.Columns["FurnitureID"].Visible = false;
+                    orderDetailsGrid.Columns["FurnitureName"].HeaderText = "Мебель";
+                    orderDetailsGrid.Columns["Quantity"].HeaderText = "Количество";
+                    orderDetailsGrid.Columns["Price"].HeaderText = "Цена за штуку";
+                    orderDetailsGrid.Columns["TotalPrice"].HeaderText = "Сумма";
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось загрузить состав заказов: " + ex.Message);
+            }
+        }
+
+        // При выборе мебели автоматически подставляем её текущую цену.
+        private void DetailFurnitureBox_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (detailFurnitureBox.SelectedValue == null ||
+                !(detailFurnitureBox.SelectedValue is int)) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    using (SqlCommand command = new SqlCommand(
+                        "SELECT Price FROM Furniture WHERE FurnitureID=@id", connection))
+                    {
+                        command.Parameters.AddWithValue("@id", Convert.ToInt32(detailFurnitureBox.SelectedValue));
+                        object result = command.ExecuteScalar();
+                        if (result != null)
+                            detailPriceBox.Text = Convert.ToDecimal(result).ToString("0.00");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось получить цену мебели: " + ex.Message);
+            }
+        }
+
+        private void OrderDetailsGrid_SelectionChanged(object sender, EventArgs e)
+        {
+            if (orderDetailsGrid.CurrentRow == null || orderDetailsGrid.CurrentRow.IsNewRow) return;
+
+            detailOrderBox.SelectedValue = Convert.ToInt32(
+                orderDetailsGrid.CurrentRow.Cells["OrderID"].Value);
+            detailFurnitureBox.SelectedValue = Convert.ToInt32(
+                orderDetailsGrid.CurrentRow.Cells["FurnitureID"].Value);
+            detailQuantityBox.Text = Convert.ToString(
+                orderDetailsGrid.CurrentRow.Cells["Quantity"].Value);
+            detailPriceBox.Text = Convert.ToDecimal(
+                orderDetailsGrid.CurrentRow.Cells["Price"].Value).ToString("0.00");
+        }
+
+        private bool CheckOrderDetailFields(out int quantity)
+        {
+            quantity = 0;
+
+            if (detailOrderBox.SelectedValue == null)
+            {
+                MessageBox.Show("Сначала создай заказ.");
+                return false;
+            }
+
+            if (detailFurnitureBox.SelectedValue == null)
+            {
+                MessageBox.Show("Сначала добавь мебель в каталог.");
+                return false;
+            }
+
+            if (!int.TryParse(detailQuantityBox.Text, out quantity) || quantity <= 0)
+            {
+                MessageBox.Show("Количество должно быть целым числом больше нуля.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private void AddOrderDetail_Click(object sender, EventArgs e)
+        {
+            int quantity;
+            if (!CheckOrderDetailFields(out quantity)) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"INSERT INTO OrderDetails (OrderID, FurnitureID, Quantity, Price)
+                        SELECT @orderId, FurnitureID, @quantity, Price
+                        FROM Furniture WHERE FurnitureID=@furnitureId";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@orderId", Convert.ToInt32(detailOrderBox.SelectedValue));
+                        command.Parameters.AddWithValue("@furnitureId", Convert.ToInt32(detailFurnitureBox.SelectedValue));
+                        command.Parameters.AddWithValue("@quantity", quantity);
+
+                        if (command.ExecuteNonQuery() == 0)
+                        {
+                            MessageBox.Show("Не удалось добавить позицию. Проверь выбранную мебель.");
+                            return;
+                        }
+                    }
+                }
+
+                LoadOrderDetails();
+                MessageBox.Show("Мебель добавлена в заказ.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка добавления позиции заказа: " + ex.Message);
+            }
+        }
+
+        private void EditOrderDetail_Click(object sender, EventArgs e)
+        {
+            if (orderDetailsGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери позицию заказа в таблице.");
+                return;
+            }
+
+            int quantity;
+            if (!CheckOrderDetailFields(out quantity)) return;
+
+            int id = Convert.ToInt32(orderDetailsGrid.CurrentRow.Cells["OrderDetailID"].Value);
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    string query = @"UPDATE OrderDetails
+                        SET OrderID=@orderId, FurnitureID=@furnitureId, Quantity=@quantity,
+                            Price=(SELECT Price FROM Furniture WHERE FurnitureID=@furnitureId)
+                        WHERE OrderDetailID=@id";
+                    using (SqlCommand command = new SqlCommand(query, connection))
+                    {
+                        command.Parameters.AddWithValue("@orderId", Convert.ToInt32(detailOrderBox.SelectedValue));
+                        command.Parameters.AddWithValue("@furnitureId", Convert.ToInt32(detailFurnitureBox.SelectedValue));
+                        command.Parameters.AddWithValue("@quantity", quantity);
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadOrderDetails();
+                MessageBox.Show("Позиция заказа обновлена.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка изменения позиции заказа: " + ex.Message);
+            }
+        }
+
+        private void DeleteOrderDetail_Click(object sender, EventArgs e)
+        {
+            if (orderDetailsGrid.CurrentRow == null)
+            {
+                MessageBox.Show("Выбери позицию заказа в таблице.");
+                return;
+            }
+
+            int id = Convert.ToInt32(orderDetailsGrid.CurrentRow.Cells["OrderDetailID"].Value);
+            if (MessageBox.Show("Удалить выбранную позицию из заказа?", "Подтверждение",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            try
+            {
+                using (SqlConnection connection = Database.GetConnection())
+                {
+                    connection.Open();
+                    using (SqlCommand command = new SqlCommand(
+                        "DELETE FROM OrderDetails WHERE OrderDetailID=@id", connection))
+                    {
+                        command.Parameters.AddWithValue("@id", id);
+                        command.ExecuteNonQuery();
+                    }
+                }
+
+                LoadOrderDetails();
+                MessageBox.Show("Позиция удалена из заказа.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка удаления позиции: " + ex.Message);
+            }
         }
 
         // Загружаем покупателей в список выбора для заказа.
