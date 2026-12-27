@@ -32,8 +32,18 @@ namespace FurnitureFactory
         private DateTimePicker deliveryDatePicker;
         private CheckBox noDeliveryDateCheckBox;
 
+#if EXAM_FEATURES
+        // Admin редактирует данные; User может только просматривать.
+        private readonly bool isAdmin;
+
+        public MainForm(string role)
+#else
         public MainForm()
+#endif
         {
+#if EXAM_FEATURES
+            isAdmin = role == "Admin";
+#endif
             Text = "Мебельная фабрика";
             Size = new Size(950, 650);
             StartPosition = FormStartPosition.CenterScreen;
@@ -63,6 +73,16 @@ namespace FurnitureFactory
             tabs.TabPages.Add(ordersTab);
             tabs.TabPages.Add(orderDetailsTab);
             tabs.TabPages.Add(deliveriesTab);
+#if EXAM_FEATURES
+            // Все таблицы уже ReadOnly; блокируем кнопки изменения для User.
+            if (!isAdmin)
+            {
+                foreach (TabPage tab in tabs.TabPages)
+                    foreach (Control control in tab.Controls)
+                        if (control is Button && control.Text != "Обновить")
+                            control.Enabled = false;
+            }
+#endif
             Controls.Add(tabs);
 
             LoadFurniture();
@@ -495,6 +515,9 @@ namespace FurnitureFactory
 
         private void AddOrderDetail_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             int quantity;
             if (!CheckOrderDetailFields(out quantity)) return;
 
@@ -531,6 +554,9 @@ namespace FurnitureFactory
 
         private void EditOrderDetail_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (orderDetailsGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери позицию заказа в таблице.");
@@ -572,6 +598,9 @@ namespace FurnitureFactory
 
         private void DeleteOrderDetail_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (orderDetailsGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери позицию заказа в таблице.");
@@ -805,6 +834,9 @@ namespace FurnitureFactory
 
         private void AddDelivery_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             decimal cost;
             if (!CheckDeliveryFields(out cost)) return;
 
@@ -839,6 +871,9 @@ namespace FurnitureFactory
 
         private void EditDelivery_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (deliveriesGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери доставку в таблице.");
@@ -883,6 +918,9 @@ namespace FurnitureFactory
 
         private void DeleteDelivery_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (deliveriesGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери доставку в таблице.");
@@ -999,6 +1037,9 @@ namespace FurnitureFactory
 
         private void AddOrder_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (!CheckOrderFields()) return;
 
             try
@@ -1028,6 +1069,9 @@ namespace FurnitureFactory
 
         private void EditOrder_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (ordersGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери заказ в таблице.");
@@ -1065,6 +1109,9 @@ namespace FurnitureFactory
 
         private void DeleteOrder_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (ordersGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери заказ в таблице.");
@@ -1142,6 +1189,9 @@ namespace FurnitureFactory
 
         private void AddCustomer_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (!CheckCustomerFields()) return;
 
             try
@@ -1172,6 +1222,9 @@ namespace FurnitureFactory
 
         private void EditCustomer_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (customersGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери покупателя в таблице.");
@@ -1209,6 +1262,9 @@ namespace FurnitureFactory
 
         private void DeleteCustomer_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (customersGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери покупателя в таблице.");
@@ -1368,6 +1424,9 @@ namespace FurnitureFactory
 
         private void AddFurniture_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             decimal price;
             int quantity;
             if (!CheckFurnitureFields(out price, out quantity)) return;
@@ -1399,6 +1458,9 @@ namespace FurnitureFactory
 
         private void EditFurniture_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (furnitureGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери мебель в таблице.");
@@ -1437,6 +1499,9 @@ namespace FurnitureFactory
 
         private void DeleteFurniture_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (furnitureGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери мебель в таблице.");
@@ -1473,6 +1538,9 @@ namespace FurnitureFactory
 
         private void AddMaterial_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             decimal quantity;
             if (furnitureBox.SelectedValue == null)
             {
@@ -1515,6 +1583,9 @@ namespace FurnitureFactory
 
         private void EditMaterial_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (materialsGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери материал в таблице.");
@@ -1554,6 +1625,9 @@ namespace FurnitureFactory
 
         private void DeleteMaterial_Click(object sender, EventArgs e)
         {
+#if EXAM_FEATURES
+            if (!isAdmin) return;
+#endif
             if (materialsGrid.CurrentRow == null)
             {
                 MessageBox.Show("Выбери материал в таблице.");
