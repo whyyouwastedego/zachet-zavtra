@@ -1,0 +1,75 @@
+// КАПЧА-ПАЗЛ. Всё ниже относится к FurnitureFactory/LoginForm.cs.
+// Форма создаётся кодом: Designer и дополнительные пакеты не нужны.
+// В Solution Explorer: Add → Existing Item → captcha.jpg (пример из этой папки
+// либо собственная квадратная картинка). Свойства: Content, Copy if newer.
+// using System.Drawing уже есть в исходнике.
+
+// 1. Вставь эти поля внутри класса LoginForm перед public LoginForm().
+// target — правильная координата по X; piece — вырезанный квадрат.
+private int target;
+private Random rnd = new Random();
+private PictureBox picCaptcha = new PictureBox
+{
+    Left = 80, Top = 145, Size = new Size(220, 220)
+};
+private TrackBar trackCaptcha = new TrackBar
+{
+    Left = 80, Top = 370, Width = 220,
+    Maximum = 180, TickStyle = TickStyle.None
+};
+private PictureBox piece = new PictureBox
+{
+    Size = new Size(40, 40)
+};
+
+// 2. В конструкторе LoginForm замени Size = new Size(380, 240);
+// на эту строку (увеличиваем форму):
+ClientSize = new Size(380, 470);
+
+// В строке создания loginButton замени Top = 150 на Top = 420.
+// После существующей строки Controls.AddRange(...) вставь:
+// Квадрат — дочерний PictureBox; ползунок меняет его положение.
+picCaptcha.Controls.Add(piece);
+Controls.AddRange(new Control[] { picCaptcha, trackCaptcha });
+trackCaptcha.ValueChanged += (s, e) =>
+    piece.Left = trackCaptcha.Value;
+NewCaptcha();
+
+// 3. После конструктора, до LoginButton_Click, вставь метод целиком.
+// Копируем фрагмент, затем закрашиваем его исходное место.
+private void NewCaptcha()
+{
+    using (var src = Image.FromFile(
+        Application.StartupPath + "\\captcha.jpg"))
+    {
+        var bmp = new Bitmap(src, 220, 220);
+        target = rnd.Next(50, 170);
+
+        piece.Image?.Dispose();
+        piece.Image = bmp.Clone(
+            new Rectangle(target, 90, 40, 40), bmp.PixelFormat);
+
+        using (var g = Graphics.FromImage(bmp))
+            g.FillRectangle(Brushes.Gray, target, 90, 40, 40);
+
+        picCaptcha.Image?.Dispose();
+        picCaptcha.Image = bmp;
+    }
+
+    trackCaptcha.Value = 0;
+    piece.Location = new Point(0, 90);
+}
+
+// 4. В САМОЕ НАЧАЛО тела LoginButton_Click, перед вычислением
+// passwordHash, вставь этот блок. Допуск 3 пикселя.
+// Если пазл не собран, до базы запрос не дойдёт.
+if (Math.Abs(trackCaptcha.Value - target) > 3)
+{
+    MessageBox.Show("Неверная капча");
+    NewCaptcha();
+    return;
+}
+
+// 5. В ветке неверного логина/пароля после MessageBox.Show
+// добавь эту строку, чтобы вырез переместился:
+NewCaptcha();

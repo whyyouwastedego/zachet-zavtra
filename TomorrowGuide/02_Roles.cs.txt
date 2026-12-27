@@ -1,0 +1,58 @@
+// РАЗГРАНИЧЕНИЕ ДОСТУПА: Admin / User.
+// Сначала выполни 03_CreateUser.sql.
+// Admin — все операции. User — только просмотр и обновление всех шести таблиц.
+// Program.cs и Database.cs менять НЕ нужно.
+
+// ===== 1. FurnitureFactory/LoginForm.cs =====
+
+// В LoginButton_Click замени только строку string query = "SELECT COUNT(*) ..."
+// на эту. Она возвращает роль из БД после проверки логина и хеша:
+string query = "SELECT [Role] FROM dbo.Users WHERE Login = @login AND PasswordHash = @password";
+
+// Параметры command.Parameters.AddWithValue(...) оставь как есть.
+// Замени старый блок от "int count = (int)command.ExecuteScalar();" до конца
+// его if/else на следующий. Существующие try/catch и using оставь.
+// Роль передаётся непосредственно в MainForm; никакого Program.cs не надо.
+string role = command.ExecuteScalar() as string;
+if (role == "Admin" || role == "User")
+{
+    Hide();
+    new MainForm(role).ShowDialog();
+    Close();
+}
+else
+{
+    MessageBox.Show("Неверный логин или пароль.");
+    NewCaptcha(); // метод из 01_Captcha.cs.txt; удалён не должен быть
+}
+
+// ===== 2. FurnitureFactory/MainForm.cs =====
+
+// Внутри класса перед конструктором добавь поле:
+private readonly bool isAdmin;
+
+// Заголовок существующего конструктора public MainForm() замени на:
+// public MainForm(string role)
+// Первой строкой его тела (перед Text = ...) добавь:
+isAdmin = role == "Admin";
+
+// В конце создания вкладок, прямо ПЕРЕД существующим Controls.Add(tabs),
+// вставь этот цикл. Все 6 DataGridView уже ReadOnly в исходном коде,
+// а все кнопки добавления, изменения и удаления находятся прямо в TabPage.
+// Для User блокируем все кнопки кроме «Обновить».
+if (!isAdmin)
+{
+    foreach (TabPage tab in tabs.TabPages)
+        foreach (Control control in tab.Controls)
+            if (control is Button && control.Text != "Обновить")
+                control.Enabled = false;
+}
+
+// Готово: User видит те же страницы, но не умеет менять данные через UI.
+// Для дополнительной проверки прав в коде вставь в начало обработчиков
+// Add..._Click, Edit..._Click и Delete..._Click (в каждой из шести вкладок):
+if (!isAdmin) return;
+
+// Не вставляй последнюю строчку в методы загрузки, SelectionChanged или
+// обновления. Она относится только к сохранению, изменению и удалению.
+// Это защита на уровне приложения, а не ограничения SQL Server.
