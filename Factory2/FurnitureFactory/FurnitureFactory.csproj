@@ -51,7 +51,7 @@
     <DefineConstants>$(DefineConstants);EXAM_FEATURES</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(ExamFeatures)' == 'true'">
-    <Content Include="..\TomorrowGuide\captcha.jpg">
+    <Content Include="..\..\TomorrowGuide\captcha.jpg">
       <Link>captcha.jpg</Link>
       <TargetPath>captcha.jpg</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
